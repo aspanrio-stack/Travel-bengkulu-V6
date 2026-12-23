@@ -52,6 +52,11 @@ export async function proxy(request: NextRequest) {
     return response; // sesi ter-refresh lewat cookie di atas
   }
 
+  // ── URL sampah /$ dan /& (terbaca Google, tidak ada halamannya) → beranda ──
+  if (/^\/(\$|&|%24|%26)$/i.test(pathname)) {
+    return NextResponse.redirect(new URL('/', request.url), { status: 301 });
+  }
+
   // ============================================================
   // 1. URL rusak Blogger: /?m=1feeds/... /?m=1search/... /?m=1p/...
   // ============================================================
