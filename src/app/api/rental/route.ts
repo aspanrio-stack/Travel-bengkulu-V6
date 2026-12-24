@@ -9,6 +9,7 @@
  *   2. Ke admin 1 & 2 → detail rental + instruksi konfirmasi
  */
 
+import { transaksiTerkunci } from '@/lib/billing';
 import { NextRequest, NextResponse } from 'next/server';
 import { saveOrder, Order } from '@/lib/orders';
 import { getCurrentUser } from '@/lib/supabase/server';
@@ -36,6 +37,9 @@ const AREA_MAP: Record<string, string> = {
 };
 
 export async function POST(req: NextRequest) {
+  const terkunci = await transaksiTerkunci();
+  if (terkunci) return terkunci;
+
   try {
     const body = await req.json();
     const {

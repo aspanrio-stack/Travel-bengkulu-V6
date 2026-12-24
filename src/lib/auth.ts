@@ -12,6 +12,7 @@ import { cookies } from 'next/headers';
 import { SignJWT, jwtVerify } from 'jose';
 
 const COOKIE_NAME = 'admin_session';
+const enc = (s: string) => new TextEncoder().encode(s);
 
 function getSecret(): Uint8Array {
   const secret = process.env.ADMIN_JWT_SECRET;
@@ -81,4 +82,20 @@ export async function getSession(): Promise<{ username: string } | null> {
   const token = cookieStore.get(COOKIE_NAME)?.value;
   if (!token) return null;
   return verifyToken(token);
+}
+
+/** Dipakai endpoint tagihan, tiket, dan kotak masuk. */
+export const isAdmin = async () => !!(await getSession());
+
+// Developer: tanpa nilai bawaan. Bila env belum diisi, akses ditutup.
+export const devConfigured = () => !!process.env.DEV_PASSWORD && (process.env.BILLING_SECRET?.length ?? 0) >= 32;
+const devKey = () => enc('dev-session:' + process.env.BILLING_SECRET);
+
+export const signDevToken = () =>
+  new SignJWT({ role: 'developer' }).setProtectedHeader({ alg: 'HS256' }).setExpirationTime('4h').sign(devKey());
+
+export async function isDeveloper() {
+  const t = (await cookies()).get('dev_token')?.value;
+  if (!t || !devConfigured()) return false;
+  try { return (await jwtVerify(t, devKey())).payload.role === 'developer'; } catch { return false; }
 }

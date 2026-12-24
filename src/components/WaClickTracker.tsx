@@ -8,7 +8,7 @@ import { useEffect } from 'react';
  * perlu diubah satu per satu, dan tautan baru otomatis ikut terhitung.
  * Halaman pemesanan/pembayaran, admin, dan credits diabaikan (juga disaring ulang di server).
  */
-const EXCLUDED = ['/pesan', '/pembayaran', '/admin', '/credits'];
+const EXCLUDED = ['/pesan', '/pembayaran', '/admin', '/developer', '/credits'];
 
 export default function WaClickTracker() {
   useEffect(() => {

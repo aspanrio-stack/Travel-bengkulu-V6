@@ -7,6 +7,7 @@
  * FIX: await WA sebelum return response agar tidak terbunuh Vercel serverless
  */
 
+import { transaksiTerkunci } from '@/lib/billing';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAllOrders, saveOrder, deleteOrderById, Order } from '@/lib/orders';
 import { revokeTicketByOrder } from '@/lib/tickets';
@@ -47,6 +48,9 @@ export async function GET() {
 // POST — Simpan pesanan baru + kirim WA
 // ─────────────────────────────────────────────
 export async function POST(req: NextRequest) {
+  const terkunci = await transaksiTerkunci();
+  if (terkunci) return terkunci;
+
   try {
     const body = await req.json();
     const {

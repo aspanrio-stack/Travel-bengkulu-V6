@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { waLinkUntukPath } from '@/lib/whatsapp';
 import { useAuthUser } from '@/lib/useAuthUser';
 
-const HIDDEN_ON = ['/admin', '/credits', '/masuk'];
+const HIDDEN_ON = ['/admin', '/developer', '/credits', '/masuk'];
 
 const icons = {
   explore: 'M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z',
