@@ -663,7 +663,7 @@ export default function AdminDashboard() {
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight">
             Dashboard Admin Travel Bengkulu
           </h1>
-          <p className="text-slate-400 text-sm mt-1 italic">karya Dekcik</p>
+          <p className="text-slate-400 text-sm mt-1 italic">CV. Persada Digital Creative</p>
         </div>
         <BillingBanner />
         <div className="flex gap-2 sm:gap-3 mb-6">
@@ -713,30 +713,6 @@ export default function AdminDashboard() {
       {/* ── KONTEN PESANAN ── */}
       {activeTab === 'pesanan' && (
         <div className="max-w-7xl mx-auto px-4 pb-6">
-
-          {/* Catatan Admin */}
-          <div className="mb-6 bg-amber-50 border border-amber-300 rounded-2xl p-4 shadow-sm">
-            <div className="flex items-start gap-3">
-              <span className="text-2xl mt-0.5">📋</span>
-              <div>
-                <p className="font-bold text-amber-800 text-sm mb-2">Catatan untuk Admin — Kak DAYAT</p>
-                <ul className="space-y-1.5">
-                  <li className="flex items-start gap-2 text-sm text-amber-900">
-                    <span className="text-red-500 font-bold mt-0.5">⚠️</span>
-                    <span>
-                      <strong>Jangan tekan tombol Konfirmasi</strong> sebelum pembayaran masuk, karena pesanan akan berstatus lunas dan tiket akan terkirim otomatis ke pelanggan sesuai jadwal (sekitar 2 jam setelah keberangkatan) kak.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2 text-sm text-amber-900">
-                    <span className="text-indigo-500 font-bold mt-0.5">🖨️</span>
-                    <span>
-                      Tekan tombol <strong>Print Tiket</strong> untuk download PDF tiket pesanan.
-                    </span>
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
 
           {/* Stats Cards */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-3 mb-6">
