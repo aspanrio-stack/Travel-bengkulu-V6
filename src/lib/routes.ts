@@ -335,6 +335,11 @@ export const ROUTES: Route[] = [
   ruteCurupRandom('crp-mna', 'Manna', 250000,
     ['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00'],
     'Berangkat setiap hari, setiap jam pukul 06.00–14.00. Mobil random.'),
+  ruteCurupRandom('crp-pku', 'Pekanbaru', 350000, ['14:00'],
+    'Berangkat sekali sehari pukul 14.00. Mobil random.'),
+  ruteCurupRandom('crp-kur', 'Kaur', 280000,
+    ['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00'],
+    'Berangkat setiap hari, setiap jam pukul 06.00–14.00. Mobil random.'),
   ...koridorPadangRoutes(),
 ];
 

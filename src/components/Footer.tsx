@@ -95,6 +95,7 @@ export default function Footer() {
               { href: '/travel-bengkulu-jambi',     label: 'Travel Bengkulu–Jambi' },
               { href: '/travel-jambi-bengkulu',     label: 'Travel Jambi–Bengkulu' },
               { href: '/travel-bengkulu-curup',     label: 'Travel Bengkulu–Curup' },
+              { href: '/travel-dari-curup',         label: 'Travel dari Curup' },
             ].map((l) => (
               <li key={l.href}>
                 <Link href={l.href} className="text-slate-300 hover:text-primary-400 transition-colors">
