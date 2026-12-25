@@ -69,6 +69,17 @@ function koridorPadangRoutes(): Route[] {
   );
 }
 
+/** Rute dari Curup dengan armada mobil random, berangkat setiap hari */
+function ruteCurupRandom(id: string, to: string, price: number, jam: string[], note: string): Route {
+  return {
+    id, from: 'Curup', to, price,
+    duration: 'Estimasi dikonfirmasi admin',
+    departureTimes: jam,
+    departureNote: note,
+    timeInfo: Object.fromEntries(jam.map(j => [j, { car: 'Mobil Random' }])),
+  };
+}
+
 export const ROUTES: Route[] = [
   {
     id: 'bkl-plm',
@@ -319,6 +330,11 @@ export const ROUTES: Route[] = [
     departureTimes: [],
     departureNote: 'Hubungi kami untuk konfirmasi jadwal keberangkatan dari Lampung.',
   },
+  ruteCurupRandom('crp-mkm', 'Muko Muko', 300000, ['08:00', '10:00', '12:00'],
+    'Berangkat setiap hari pukul 08.00, 10.00, dan 12.00. Mobil random.'),
+  ruteCurupRandom('crp-mna', 'Manna', 250000,
+    ['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00'],
+    'Berangkat setiap hari, setiap jam pukul 06.00–14.00. Mobil random.'),
   ...koridorPadangRoutes(),
 ];
 

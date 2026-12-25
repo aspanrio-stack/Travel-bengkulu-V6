@@ -100,6 +100,19 @@ function labelLayanan(layanan: Layanan): string {
   return { rental: 'Rental Mobil', rental_sopir: 'Rental Mobil + Sopir', all_in: 'All In (Mobil + Sopir + Bensin)' }[layanan];
 }
 
+const ITEM_TRAVEL = [
+  { key: 'ongkos', label: 'Ongkos Travel' },
+  { key: 'tol',    label: 'Biaya Tol' },
+  { key: 'parkir', label: 'Parkir' },
+  { key: 'lain',   label: 'Lain-lain' },
+] as const;
+type ItemKey = typeof ITEM_TRAVEL[number]['key'];
+type ItemState = Record<ItemKey, { on: boolean; nilai: string }>;
+const itemKosong = (): ItemState => ({
+  ongkos: { on: false, nilai: '' }, tol: { on: false, nilai: '' },
+  parkir: { on: false, nilai: '' }, lain: { on: false, nilai: '' },
+});
+
 // ─────────────────────────────────────────────
 // KWITANSI TAB COMPONENT
 // ─────────────────────────────────────────────
@@ -125,18 +138,31 @@ function KwitansiTab({ setToast }: { setToast: (msg: string) => void }) {
   const [form, setForm]       = useState<KwitansiForm>(makeDefault());
   const [loading, setLoading] = useState<'print' | 'send' | null>(null);
 
+  const [jenis, setJenis]     = useState<'rental' | 'travel'>('rental');
+  const [items, setItems]     = useState<ItemState>(itemKosong);
+  const [ketLain, setKetLain] = useState('');
+  const isTravel = jenis === 'travel';
+  const terpilih = ITEM_TRAVEL.filter(i => items[i.key].on).map(i => ({
+    label: i.key === 'lain' && ketLain.trim() ? `Lain-lain (${ketLain.trim()})` : i.label,
+    jumlah: parseFloat(items[i.key].nilai) || 0,
+  }));
+
   const tarif = parseFloat(form.tarif) || 0;
   const hari  = parseInt(form.jumlahHari) || 1;
-  const total = tarif * hari;
+  const total = isTravel ? terpilih.reduce((s, i) => s + i.jumlah, 0) : tarif * hari;
 
   const set = (key: keyof KwitansiForm, val: string | boolean) =>
     setForm(prev => ({ ...prev, [key]: val }));
 
-  const resetForm = () => setForm(makeDefault());
+  const resetForm = () => { setForm(makeDefault()); setItems(itemKosong()); setKetLain(''); };
 
   const handleSubmit = async (action: 'print' | 'send') => {
-    if (!form.namaPenerima || !form.noHp || !tarif) {
-      setToast('❌ Lengkapi nama penerima, no. HP dan tarif terlebih dahulu');
+    if (!form.namaPenerima || !form.noHp || !total) {
+      setToast('❌ Lengkapi nama penerima, no. HP dan biaya terlebih dahulu');
+      return;
+    }
+    if (isTravel && terpilih.some(i => i.jumlah <= 0)) {
+      setToast('❌ Isi nominal untuk setiap komponen yang diceklis');
       return;
     }
     if (action === 'send' && !form.email) {
@@ -159,8 +185,10 @@ function KwitansiTab({ setToast }: { setToast: (msg: string) => void }) {
             noHp:   form.noHp,
           },
           layanan:    form.layanan,
-          tarif,
-          jumlahHari: hari,
+          jenis,
+          items:      isTravel ? terpilih : undefined,
+          tarif:      isTravel ? total : tarif,
+          jumlahHari: isTravel ? 1 : hari,
           tanggal:    form.tanggal,
           pembayaran: form.pembayaran,
           catatan:    form.catatan || undefined,
@@ -214,6 +242,21 @@ function KwitansiTab({ setToast }: { setToast: (msg: string) => void }) {
         </div>
 
         <div className="p-5 space-y-5">
+
+          {/* Jenis kwitansi */}
+          <div className="flex gap-2">
+            {(['rental', 'travel'] as const).map(j => (
+              <button
+                key={j}
+                onClick={() => setJenis(j)}
+                className={`flex-1 py-2.5 rounded-xl border-2 text-sm font-bold transition-all ${
+                  jenis === j ? 'bg-blue-600 border-blue-600 text-white' : 'border-slate-200 text-slate-500'
+                }`}
+              >
+                {j === 'rental' ? '🚗 Rental' : '🚐 Travel'}
+              </button>
+            ))}
+          </div>
 
           {/* 1. Pilih Perusahaan */}
           <section>
@@ -285,6 +328,45 @@ function KwitansiTab({ setToast }: { setToast: (msg: string) => void }) {
           <section>
             <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">3. Isi Kwitansi</p>
 
+            {isTravel ? (
+              <div className="space-y-2 mb-3">
+                {ITEM_TRAVEL.map(({ key, label }) => (
+                  <div key={key} className="space-y-2">
+                    <div className="flex items-center gap-3">
+                      <label className="flex items-center gap-2 w-36 shrink-0 text-sm font-semibold text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={items[key].on}
+                          onChange={e => setItems(prev => ({ ...prev, [key]: { ...prev[key], on: e.target.checked } }))}
+                          className="w-4 h-4 accent-blue-600"
+                        />
+                        {label}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        aria-label={`Nominal ${label}`}
+                        placeholder="Rp"
+                        value={items[key].nilai}
+                        disabled={!items[key].on}
+                        onChange={e => setItems(prev => ({ ...prev, [key]: { ...prev[key], nilai: e.target.value } }))}
+                        className="flex-1 min-w-0 border border-slate-200 rounded-xl px-4 py-2.5 text-sm disabled:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                      />
+                    </div>
+                    {key === 'lain' && items.lain.on && (
+                      <input
+                        type="text"
+                        maxLength={40}
+                        placeholder="Keterangan lain-lain"
+                        value={ketLain}
+                        onChange={e => setKetLain(e.target.value)}
+                        className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (<>
             {/* Jenis layanan */}
             <div className="grid grid-cols-3 gap-2 mb-3">
               {([
@@ -332,11 +414,13 @@ function KwitansiTab({ setToast }: { setToast: (msg: string) => void }) {
               </div>
             </div>
 
+            </>)}
+
             {/* Preview total */}
             {total > 0 && (
               <div className="bg-blue-600 text-white rounded-xl px-4 py-3 flex justify-between items-center">
                 <span className="text-sm font-semibold">
-                  {labelLayanan(form.layanan)} × {hari} hari
+                  {isTravel ? 'Total' : `${labelLayanan(form.layanan)} × ${hari} hari`}
                 </span>
                 <span className="text-lg font-bold">{formatRp(total)}</span>
               </div>
@@ -451,9 +535,9 @@ function KwitansiTab({ setToast }: { setToast: (msg: string) => void }) {
             <span>Untuk</span>
             <span className="font-semibold text-slate-800 text-right">{form.namaPenerima}</span>
             <span>Layanan</span>
-            <span className="font-semibold text-slate-800 text-right">{labelLayanan(form.layanan)}</span>
-            <span>Durasi</span>
-            <span className="font-semibold text-slate-800 text-right">{hari} hari</span>
+            <span className="font-semibold text-slate-800 text-right">{isTravel ? terpilih.map(i => i.label).join(', ') : labelLayanan(form.layanan)}</span>
+            {!isTravel && <><span>Durasi</span>
+            <span className="font-semibold text-slate-800 text-right">{hari} hari</span></>}
             <span>Bayar</span>
             <span className="font-semibold text-slate-800 text-right capitalize">{form.pembayaran}</span>
             <span className="font-bold text-slate-700">Total</span>

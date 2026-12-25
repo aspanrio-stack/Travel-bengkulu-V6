@@ -12,7 +12,7 @@
 import { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import Image from 'next/image';
-import { generateQRISDinamis, generateKodeUnik, formatRupiah } from '@/lib/qrisGenerator';
+import { generateQRISDinamis, formatRupiah } from '@/lib/qrisGenerator';
 
 interface QRISCheckoutProps {
   hargaProduk: number;
@@ -28,25 +28,22 @@ export default function QRISCheckout({
   nomorWA = '6285268645461',
 }: QRISCheckoutProps) {
 
-  const [kodeUnik, setKodeUnik]       = useState<number>(0);
   const [qrisDinamis, setQrisDinamis] = useState<string>('');
   const [error, setError]             = useState<string>('');
   const [sisaWaktu, setSisaWaktu]     = useState<number>(15 * 60);
   const [sudahSalin, setSudahSalin]   = useState(false);
 
-  const totalBayar = hargaProduk + kodeUnik;
+  const totalBayar = hargaProduk;
 
-  // Generate kode unik & QRIS saat mount
+  // Generate QRIS saat mount
   useEffect(() => {
     const qrisStatis = process.env.NEXT_PUBLIC_QRIS_STATIC || '';
     if (!qrisStatis) {
       setError('QRIS belum dikonfigurasi. Hubungi admin.');
       return;
     }
-    const kode = generateKodeUnik();
-    setKodeUnik(kode);
     try {
-      setQrisDinamis(generateQRISDinamis(qrisStatis, hargaProduk + kode));
+      setQrisDinamis(generateQRISDinamis(qrisStatis, hargaProduk));
     } catch {
       setError('Gagal memuat QRIS. Hubungi admin via WhatsApp.');
     }
@@ -82,7 +79,6 @@ export default function QRISCheckout({
       `• Layanan: ${namaProduk}`,
       detail ? `• ${detail}` : '',
       `• Harga: ${formatRupiah(hargaProduk)}`,
-      `• Kode Unik: +${kodeUnik}`,
       `• Total: *${formatRupiah(totalBayar)}*`,
       '',
       'Mohon segera diproses. Terima kasih! 🙏',
@@ -232,24 +228,6 @@ export default function QRISCheckout({
         {/* ── FOOTER MERAH: Nominal Pembayaran ── */}
         <div className="bg-red-600 px-5 py-4">
 
-          {/* Rincian di atas */}
-          <div className="flex justify-between items-center text-xs text-red-200 mb-1.5">
-            <span>Harga Layanan</span>
-            <span className="font-medium">{formatRupiah(hargaProduk)}</span>
-          </div>
-          <div className="flex justify-between items-center text-xs mb-3">
-            <span className="text-red-200 flex items-center gap-1.5">
-              Kode Unik
-              <span className="bg-red-700 text-red-100 text-[10px] px-1.5 py-0.5 rounded-full">
-                Verifikasi
-              </span>
-            </span>
-            <span className="font-bold text-yellow-300 text-sm tracking-widest">+{kodeUnik}</span>
-          </div>
-
-          {/* Garis putih tipis */}
-          <div className="border-t border-red-500 mb-3" />
-
           {/* Nominal utama — besar dan kontras */}
           <div className="text-center">
             <p className="text-red-200 text-[10px] font-semibold uppercase tracking-[0.15em] mb-1">
@@ -272,15 +250,13 @@ export default function QRISCheckout({
         </div>
       </div>
 
-      {/* ── PERINGATAN KODE UNIK ── */}
+      {/* ── PERINGATAN NAMA PENERIMA ── */}
       <div className="bg-amber-50 border border-amber-300 rounded-xl p-4">
         <p className="text-amber-800 font-bold text-sm mb-1">⚠️ Perhatian!</p>
         <p className="text-amber-700 text-xs leading-relaxed">
-          Transfer <strong>tepat</strong>{' '}
-          <strong className="text-amber-900">{formatRupiah(totalBayar)}</strong>{' '}
-          termasuk 3 digit kode unik{' '}
-          <strong className="text-amber-900 tracking-widest">+{kodeUnik}</strong>{' '}
-          agar pesanan Anda dapat diverifikasi. Nominal berbeda menyulitkan konfirmasi.
+          Pastikan nama penerima yang tertera adalah <strong className="text-amber-900">Travel Bengkulu</strong>{' '}
+          sebelum membayar, agar tidak salah transfer. Nominal yang dibayar:{' '}
+          <strong className="text-amber-900">{formatRupiah(totalBayar)}</strong>.
         </p>
       </div>
 
