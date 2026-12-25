@@ -115,6 +115,7 @@ export default function Page() {
           <li><Link href="/travel-bengkulu" style={{color: "#16a34a", textDecoration: "underline"}}>Semua Rute Travel Bengkulu</Link></li>
         </ul>
       </section>
+      <p>Tujuan lain dari Curup: <Link href="/travel-dari-curup">lihat jadwal travel dari Curup</Link>.</p>
     </ArticleLayout>
   );
 }

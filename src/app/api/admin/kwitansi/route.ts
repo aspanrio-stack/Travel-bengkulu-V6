@@ -28,6 +28,8 @@ interface KwitansiData {
   tanggal: string;             // ISO date string
   pembayaran: 'tunai' | 'transfer';
   catatan?: string;
+  jenis?: 'rental' | 'travel';
+  items?: { label: string; jumlah: number }[];  // khusus kwitansi travel
   // Jika kirim email
   email?: string;
 }
@@ -85,7 +87,10 @@ async function generateKwitansiPDF(data: KwitansiData): Promise<Buffer> {
 
   const namaPerusahaan = isBT ? 'BengkuluTravel.com' : 'KG Transport';
   const alamat = 'BTN Air Bang, Curup, Rejang Lebong, Bengkulu';
-  const total  = data.tarif * data.jumlahHari;
+  const items  = data.jenis === 'travel' ? (data.items ?? []).slice(0, 4) : [];
+  const total  = items.length
+    ? items.reduce((s, i) => s + i.jumlah, 0)
+    : data.tarif * data.jumlahHari;
 
   // ── Header ──
   page.drawRectangle({ x: 0, y: height - 90, width, height: 90, color: primary });
@@ -146,21 +151,35 @@ async function generateKwitansiPDF(data: KwitansiData): Promise<Buffer> {
   // ── Tabel Layanan ──
   const contentW = width - margin * 2;
 
-  // Header tabel
-  page.drawRectangle({ x: margin, y: y - 18, width: contentW, height: 20, color: primary });
-  page.drawText('Keterangan',       { x: margin + 10,          y: y - 12, size: 8, font: fontBold, color: white });
-  page.drawText('Hari',             { x: margin + contentW - 160, y: y - 12, size: 8, font: fontBold, color: white });
-  page.drawText('Tarif/Hari',       { x: margin + contentW - 110, y: y - 12, size: 8, font: fontBold, color: white });
-  page.drawText('Jumlah',           { x: margin + contentW - 52,  y: y - 12, size: 8, font: fontBold, color: white });
-  y -= 20;
+  if (items.length) {
+    page.drawRectangle({ x: margin, y: y - 18, width: contentW, height: 20, color: primary });
+    page.drawText('Keterangan', { x: margin + 10, y: y - 12, size: 8, font: fontBold, color: white });
+    page.drawText('Jumlah', { x: margin + contentW - 90, y: y - 12, size: 8, font: fontBold, color: white });
+    y -= 20;
+    for (const item of items) {
+      page.drawRectangle({ x: margin, y: y - 18, width: contentW, height: 20, color: bgLight });
+      page.drawText(sanitize(item.label), { x: margin + 10, y: y - 12, size: 9, font: fontReg, color: dark });
+      page.drawText(sanitize(formatRp(item.jumlah)), { x: margin + contentW - 90, y: y - 12, size: 9, font: fontBold, color: dark });
+      y -= 20;
+    }
+    y -= 2;
+  } else {
+    // Header tabel
+    page.drawRectangle({ x: margin, y: y - 18, width: contentW, height: 20, color: primary });
+    page.drawText('Keterangan',       { x: margin + 10,          y: y - 12, size: 8, font: fontBold, color: white });
+    page.drawText('Hari',             { x: margin + contentW - 160, y: y - 12, size: 8, font: fontBold, color: white });
+    page.drawText('Tarif/Hari',       { x: margin + contentW - 110, y: y - 12, size: 8, font: fontBold, color: white });
+    page.drawText('Jumlah',           { x: margin + contentW - 52,  y: y - 12, size: 8, font: fontBold, color: white });
+    y -= 20;
 
-  // Baris layanan
-  page.drawRectangle({ x: margin, y: y - 18, width: contentW, height: 20, color: bgLight });
-  page.drawText(sanitize(labelLayanan(data.layanan)), { x: margin + 10, y: y - 12, size: 9, font: fontReg, color: dark });
-  page.drawText(String(data.jumlahHari),              { x: margin + contentW - 148, y: y - 12, size: 9, font: fontBold, color: dark });
-  page.drawText(sanitize(formatRp(data.tarif)),        { x: margin + contentW - 108, y: y - 12, size: 9, font: fontReg, color: dark });
-  page.drawText(sanitize(formatRp(total)),             { x: margin + contentW - 52,  y: y - 12, size: 9, font: fontBold, color: dark });
-  y -= 22;
+    // Baris layanan
+    page.drawRectangle({ x: margin, y: y - 18, width: contentW, height: 20, color: bgLight });
+    page.drawText(sanitize(labelLayanan(data.layanan)), { x: margin + 10, y: y - 12, size: 9, font: fontReg, color: dark });
+    page.drawText(String(data.jumlahHari),              { x: margin + contentW - 148, y: y - 12, size: 9, font: fontBold, color: dark });
+    page.drawText(sanitize(formatRp(data.tarif)),        { x: margin + contentW - 108, y: y - 12, size: 9, font: fontReg, color: dark });
+    page.drawText(sanitize(formatRp(total)),             { x: margin + contentW - 52,  y: y - 12, size: 9, font: fontBold, color: dark });
+    y -= 22;
+  }
 
   // Garis bawah tabel
   page.drawLine({ start: { x: margin, y }, end: { x: width - margin, y }, thickness: 0.5, color: lineClr });
@@ -189,10 +208,10 @@ async function generateKwitansiPDF(data: KwitansiData): Promise<Buffer> {
 
   // Tanda tangan & stempel pembuat
   const signX2 = width - margin - 100;
-  page.drawText('Hormat Kami,', { x: signX2, y: signY + 30, size: 8, font: fontReg, color: gray });
-  page.drawText('(Stempel & TTD)', { x: signX2 - 5, y: signY + 18, size: 7, font: fontReg, color: rgb(0.75,0.75,0.75) });
   // Kotak stempel
   page.drawRectangle({ x: signX2 - 5, y: signY - 5, width: 100, height: 40, borderColor: lineClr, borderWidth: 1, color: rgb(0.98,0.98,0.98) });
+  page.drawText('Hormat Kami,', { x: signX2, y: signY + 30, size: 8, font: fontReg, color: gray });
+  page.drawText('(Stempel & TTD)', { x: signX2 - 5, y: signY + 18, size: 7, font: fontReg, color: rgb(0.75,0.75,0.75) });
   page.drawLine({ start: { x: signX2, y: signY + 6 }, end: { x: signX2 + 95, y: signY + 6 }, thickness: 0.5, color: lineClr });
   page.drawText(sanitize(namaPerusahaan), { x: signX2, y: signY - 6, size: 7, font: fontReg, color: gray });
 
@@ -217,6 +236,10 @@ export async function POST(req: NextRequest) {
     // Validasi dasar
     if (!data.nomorKwitansi || !data.penerima?.nama || !data.tarif || !data.jumlahHari) {
       return NextResponse.json({ error: 'Data kwitansi tidak lengkap' }, { status: 400 });
+    }
+
+    if (data.jenis === 'travel' && !data.items?.length) {
+      return NextResponse.json({ error: 'Pilih minimal satu komponen biaya' }, { status: 400 });
     }
 
     // Generate PDF
