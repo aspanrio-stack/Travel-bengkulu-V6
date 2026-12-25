@@ -8,6 +8,9 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
+import QRCode from 'qrcode';
+import { issueKwitansi } from '@/lib/kwitansi';
+import { LOGO_PNG_BASE64 } from '@/lib/ticket-assets';
 import { Resend } from 'resend';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 
@@ -66,7 +69,7 @@ function labelLayanan(layanan: KwitansiData['layanan']): string {
 // ─────────────────────────────────────────────
 // Generate PDF Kwitansi
 // ─────────────────────────────────────────────
-async function generateKwitansiPDF(data: KwitansiData): Promise<Buffer> {
+async function generateKwitansiPDF(data: KwitansiData, verifyUrl: string): Promise<Buffer> {
   const pdfDoc = await PDFDocument.create();
   const page   = pdfDoc.addPage([595, 420]); // A5 landscape-ish, ringkas
 
@@ -95,11 +98,14 @@ async function generateKwitansiPDF(data: KwitansiData): Promise<Buffer> {
   // ── Header ──
   page.drawRectangle({ x: 0, y: height - 90, width, height: 90, color: primary });
 
-  // Logo inisial
-  page.drawRectangle({ x: margin, y: height - 70, width: 40, height: 40, color: rgb(0.8, 0.88, 1.0) });
-  page.drawText(isBT ? 'BT' : 'KG', {
-    x: margin + 6, y: height - 53, size: 16, font: fontBold, color: white,
-  });
+  // Logo (BengkuluTravel) atau inisial (KG Transport)
+  if (isBT) {
+    page.drawCircle({ x: margin + 20, y: height - 50, size: 22, color: white });
+    const logo = await pdfDoc.embedPng(Buffer.from(LOGO_PNG_BASE64, 'base64'));
+    page.drawImage(logo, { x: margin + 2, y: height - 68, width: 36, height: 36 });
+  } else {
+    page.drawText('KG', { x: margin + 6, y: height - 56, size: 18, font: fontBold, color: white });
+  }
 
   // Nama perusahaan
   page.drawText(sanitize(namaPerusahaan), {
@@ -191,29 +197,29 @@ async function generateKwitansiPDF(data: KwitansiData): Promise<Buffer> {
   page.drawText(sanitize(formatRp(total)), { x: margin + contentW - 85, y: y - 14, size: 11, font: fontBold, color: white });
   y -= 30;
 
-  // ── Catatan (jika ada) ──
+  // ── Catatan (jika ada), dipotong agar tidak menabrak area QR ──
   if (data.catatan) {
-    page.drawText(sanitize(`Catatan: ${data.catatan}`), {
-      x: margin, y: y - 4, size: 8, font: fontReg, color: gray,
-    });
-    y -= 16;
+    let teks = sanitize(`Catatan: ${data.catatan}`);
+    while (fontReg.widthOfTextAtSize(teks, 8) > 300) teks = teks.slice(0, -1);
+    page.drawText(teks, { x: margin, y: y - 4, size: 8, font: fontReg, color: gray });
   }
 
-  // ── Area Tanda Tangan ──
-  const signY = 50;
-  // Tanda tangan penerima
-  page.drawText('Penerima,', { x: margin, y: signY + 30, size: 8, font: fontReg, color: gray });
-  page.drawLine({ start: { x: margin, y: signY + 6 }, end: { x: margin + 90, y: signY + 6 }, thickness: 0.5, color: lineClr });
-  page.drawText(sanitize(data.penerima.nama), { x: margin, y: signY - 6, size: 7, font: fontReg, color: gray });
+  // ── Tanda tangan digital: QR verifikasi ──
+  const qrSize = 70;
+  const qrX = width - margin - qrSize;
+  const qr = await pdfDoc.embedPng(await QRCode.toBuffer(verifyUrl, { margin: 0, width: 300 }));
+  page.drawImage(qr, { x: qrX, y: 38, width: qrSize, height: qrSize });
+  const kanan = (t: string, ty: number, size: number, font = fontReg, color = gray) =>
+    page.drawText(t, { x: qrX - 10 - font.widthOfTextAtSize(t, size), y: ty, size, font, color });
+  kanan('Ditandatangani secara digital', 88, 9, fontBold, dark);
+  kanan(sanitize(namaPerusahaan), 76, 8);
+  kanan('Scan QR untuk memeriksa keaslian kwitansi', 62, 7.5);
+  page.drawText('Data kwitansi kami simpan maksimal 6 bulan.', { x: margin, y: 40, size: 7.5, font: fontReg, color: gray });
 
-  // Tanda tangan & stempel pembuat
-  const signX2 = width - margin - 100;
-  // Kotak stempel
-  page.drawRectangle({ x: signX2 - 5, y: signY - 5, width: 100, height: 40, borderColor: lineClr, borderWidth: 1, color: rgb(0.98,0.98,0.98) });
-  page.drawText('Hormat Kami,', { x: signX2, y: signY + 30, size: 8, font: fontReg, color: gray });
-  page.drawText('(Stempel & TTD)', { x: signX2 - 5, y: signY + 18, size: 7, font: fontReg, color: rgb(0.75,0.75,0.75) });
-  page.drawLine({ start: { x: signX2, y: signY + 6 }, end: { x: signX2 + 95, y: signY + 6 }, thickness: 0.5, color: lineClr });
-  page.drawText(sanitize(namaPerusahaan), { x: signX2, y: signY - 6, size: 7, font: fontReg, color: gray });
+  // ── Promosi ──
+  page.drawRectangle({ x: 0, y: 0, width, height: 28, color: primary });
+  const promo = 'Kunjungi bengkulutravel.com - teman perjalanan Anda di Bengkulu';
+  page.drawText(promo, { x: (width - fontBold.widthOfTextAtSize(promo, 10)) / 2, y: 10, size: 10, font: fontBold, color: white });
 
   const pdfBytes = await pdfDoc.save();
   return Buffer.from(pdfBytes);
@@ -243,7 +249,19 @@ export async function POST(req: NextRequest) {
     }
 
     // Generate PDF
-    const pdfBuffer = await generateKwitansiPDF(data);
+    const items = data.jenis === 'travel'
+      ? data.items!.slice(0, 4)
+      : [{ label: `${labelLayanan(data.layanan)} x ${data.jumlahHari} hari`, jumlah: data.tarif * data.jumlahHari }];
+    const verifyUrl = await issueKwitansi({
+      nomor:      data.nomorKwitansi,
+      perusahaan: data.perusahaan,
+      nama:       data.penerima.nama,
+      items,
+      total:      Math.round(items.reduce((t, i) => t + i.jumlah, 0)),
+      pembayaran: data.pembayaran,
+      tanggal:    data.tanggal,
+    });
+    const pdfBuffer = await generateKwitansiPDF(data, verifyUrl);
     const pdfBase64 = pdfBuffer.toString('base64');
 
     // Jika hanya cetak → kembalikan PDF sebagai base64
@@ -270,6 +288,7 @@ export async function POST(req: NextRequest) {
           <p>Yth. <strong>${data.penerima.nama}</strong>,</p>
           <p>Terlampir kwitansi pembayaran No. <strong>${data.nomorKwitansi}</strong> dari <strong>${namaPerusahaan}</strong>.</p>
           <p style="color:#64748b;font-size:13px;">Terima kasih atas kepercayaan Anda.</p>
+          <p style="font-size:13px;">Kunjungi <a href="https://bengkulutravel.com">bengkulutravel.com</a>, teman perjalanan Anda di Bengkulu.</p>
           <hr style="border:none;border-top:1px solid #e2e8f0;margin:16px 0;">
           <p style="color:#94a3b8;font-size:11px;">${namaPerusahaan} &middot; BTN Air Bang, Curup, Rejang Lebong, Bengkulu</p>
         </div>
